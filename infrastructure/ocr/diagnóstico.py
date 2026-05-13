@@ -4,6 +4,8 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 
+from infrastructure.ocr.preprocessamento.binarizacao import aplicar_threshold
+
 
 def _carregar_bgr(caminho: Path) -> np.ndarray | None:
     """
@@ -154,10 +156,70 @@ def _visualizar_diagnostico(
     print("\n💾 Diagnóstico salvo em: diagnostico_imagem.png")
 
 
-# Raiz do repositório: tests/ -> sobe um nível -> img/receita_2.jpg
+def comparar_thresholds(imagem_cinza: np.ndarray) -> None:
+    """
+    Compara todos os métodos de threshold na mesma imagem.
+    Essencial para escolher o melhor para sua receita médica.
+    """
+
+    resultados = {
+        "Simples (T=127)":       aplicar_threshold(imagem_cinza, "simples", 127),
+        "Simples (T=180)":       aplicar_threshold(imagem_cinza, "simples", 180),
+        "Otsu":                  aplicar_threshold(imagem_cinza, "otsu"),
+        "Adaptativo Gaussiano\n(bloco=11, C=2)":
+                                 aplicar_threshold(imagem_cinza, "adaptativo_gaussiano", 128, 11, 2),
+        "Adaptativo Gaussiano\n(bloco=25, C=5)":
+                                 aplicar_threshold(imagem_cinza, "adaptativo_gaussiano", 128, 25, 5),
+    }
+
+    figura, eixos = plt.subplots(2, 3, figsize=(18, 10))
+    eixos = eixos.ravel()  # transforma array 2D de eixos em 1D para facilitar
+
+    # Original
+    eixos[0].imshow(imagem_cinza, cmap='gray')
+    eixos[0].set_title("Original (cinza)")
+    eixos[0].axis('off')
+
+    # Cada método de threshold
+    for idx, (titulo, imagem_bin) in enumerate(resultados.items(), start=1):
+        eixos[idx].imshow(imagem_bin, cmap='gray')
+        eixos[idx].set_title(titulo, fontsize=9)
+        eixos[idx].axis('off')
+
+    plt.suptitle("Comparação de Métodos de Threshold", fontsize=14, fontweight='bold')
+    plt.tight_layout()
+    plt.savefig("comparacao_threshold.png", dpi=150)
+    plt.show()
+    print("💾 Comparação salva em: comparacao_threshold.png")
+
+
+def comparar_thresholds_de_imagem(caminho_imagem: str | Path) -> None:
+    """
+    Carrega uma imagem do disco e abre a grade de comparação de thresholds.
+
+    Útil quando você já sabe o caminho do arquivo e quer só a visualização
+    (sem passar um array em escala de cinza manualmente).
+    """
+    caminho_resolvido = Path(caminho_imagem).resolve()
+    if not caminho_resolvido.is_file():
+        raise FileNotFoundError(f"Arquivo de imagem inexistente: {caminho_resolvido}")
+
+    imagem_colorida = _carregar_bgr(caminho_resolvido)
+    if imagem_colorida is None:
+        raise ValueError(
+            f"Não foi possível decodificar a imagem (formato inválido?): {caminho_resolvido}"
+        )
+
+    imagem_cinza = cv2.cvtColor(imagem_colorida, cv2.COLOR_BGR2GRAY)
+    comparar_thresholds(imagem_cinza)
+
+
+# Raiz do repositório: infrastructure/ocr/ -> sobe dois níveis -> img/receita_1.jpg
 def _caminho_imagem_exemplo() -> Path:
-    return Path(__file__).resolve().parent.parent / "img" / "receita_3.jpg"
+    return Path(__file__).resolve().parent.parent.parent / "img" / "receita_1.jpg"
 
 
 if __name__ == "__main__":
-    inspecionar_imagem(_caminho_imagem_exemplo())
+    _caminho = _caminho_imagem_exemplo()
+    inspecionar_imagem(_caminho)
+    comparar_thresholds_de_imagem(_caminho)

@@ -2,6 +2,7 @@ import io
 from pathlib import Path
 from typing import List
 
+import cv2
 import fitz  # pymupdf
 import numpy as np
 
@@ -25,8 +26,18 @@ class ConversorPymupdf(ConversorPdf):
                 
                 # converte os bytes brutos do pixmap para um array numpy (RGB)
                 # pix.samples contem os bytes, pix.n é o numero de canais (3 para RGB)
-                imagem = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
-                
+                imagem_rgb = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
+                    pix.height, pix.width, pix.n
+                )
+
+                # PyMuPDF retorna RGB — o restante do pipeline (OpenCV) espera BGR
+                if pix.n == 3:
+                    imagem = cv2.cvtColor(imagem_rgb, cv2.COLOR_RGB2BGR)
+                elif pix.n == 4:
+                    imagem = cv2.cvtColor(imagem_rgb, cv2.COLOR_RGBA2BGR)
+                else:
+                    imagem = imagem_rgb
+
                 imagens.append(imagem)
         return imagens
         
